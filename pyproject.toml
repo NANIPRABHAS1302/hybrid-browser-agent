@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hybrid-browser-agent"
+version = "1.0.0"
+description = "Hybrid DOM Accessibility-Tree + Vision-Fallback browser automation agent with HITL safety gates, FastAPI control plane, and live action traces."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "playwright>=1.65.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "httpx2>=2.10.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+browser_agent = ["static/*.html"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"

@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>hybrid-browser-agent // Control Plane</title>
+  <style>
+    :root {
+      --bg-root: #070709;
+      --bg-panel: #101014;
+      --bg-elevated: #18181f;
+      --bg-input: #0b0b0f;
+      --border: #272732;
+      --border-red: #631620;
+      --crimson: #ef233c;
+      --crimson-dark: #b91c1c;
+      --crimson-glow: rgba(239, 35, 60, 0.22);
+      --text-primary: #f5f5f7;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --dom: #22c55e;
+      --vision: #a855f7;
+      --hitl: #f59e0b;
+      --deny: #ef233c;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at top right, rgba(239, 35, 60, 0.09), transparent 44%), var(--bg-root);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(7, 7, 9, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-red);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 12px; height: 12px; background: var(--crimson); box-shadow: 0 0 12px var(--crimson); border-radius: 2px; }
+    .brand h1 { font-size: 1rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+    .brand h1 span { color: var(--crimson); }
+
+    .header-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .pill.red { border-color: var(--border-red); color: #fca5a5; background: rgba(239, 35, 60, 0.12); }
+    .pill.ok { border-color: rgba(34, 197, 94, 0.35); color: #86efac; background: rgba(34, 197, 94, 0.1); }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .kpi-card.dom { border-top-color: var(--dom); }
+    .kpi-card.vision { border-top-color: var(--vision); }
+    .kpi-card.hitl { border-top-color: var(--hitl); }
+    .kpi-card.red { border-top-color: var(--crimson); }
+
+    .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 6px; }
+    .kpi-value { font-family: var(--mono); font-size: 1.7rem; font-weight: 700; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 440px) 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .stack { display: flex; flex-direction: column; gap: 20px; }
+
+    .panel { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title::before { content: ""; width: 6px; height: 6px; background: var(--crimson); border-radius: 1px; }
+    .panel-body { padding: 16px; }
+
+    label { display: block; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-secondary); margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text-primary);
+      padding: 9px 12px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--crimson); box-shadow: 0 0 0 2px var(--crimson-glow); }
+
+    .form-group { margin-bottom: 12px; }
+    .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+
+    button {
+      cursor: pointer;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      padding: 7px 10px;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--crimson); color: #fff; }
+    button.primary {
+      width: 100%;
+      background: var(--crimson);
+      border-color: var(--crimson);
+      color: #fff;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 10px 14px;
+    }
+    button.primary:hover { background: var(--crimson-dark); }
+    button.approve { background: rgba(34, 197, 94, 0.15); border-color: rgba(34, 197, 94, 0.45); color: #86efac; font-weight: 700; }
+    button.reject { background: rgba(239, 35, 60, 0.16); border-color: rgba(239, 35, 60, 0.5); color: #fca5a5; font-weight: 700; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-DOM { color: #86efac; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-VISION { color: #d8b4fe; background: rgba(168, 85, 247, 0.16); border: 1px solid rgba(168, 85, 247, 0.4); }
+    .badge-ALLOW, .badge-completed, .badge-success { color: #86efac; background: rgba(34, 197, 94, 0.14); border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-REQUIRE_APPROVAL, .badge-paused_hitl { color: #fcd34d; background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.4); }
+    .badge-DENY, .badge-denied, .badge-rejected, .badge-failed { color: #fca5a5; background: rgba(239, 35, 60, 0.18); border: 1px solid rgba(239, 35, 60, 0.45); }
+
+    .hitl-card, .run-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .hitl-card { border-left: 3px solid var(--hitl); }
+    .run-card { cursor: pointer; border-left: 3px solid var(--border); }
+    .run-card.active { border-color: var(--crimson); border-left-color: var(--crimson); }
+
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .meta { font-family: var(--mono); font-size: 0.74rem; color: var(--text-secondary); margin-top: 6px; word-break: break-word; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.77rem; }
+    th {
+      text-align: left;
+      padding: 9px 10px;
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-input);
+    }
+    td { padding: 9px 10px; border-bottom: 1px solid rgba(39, 39, 50, 0.65); font-family: var(--mono); vertical-align: top; }
+    .empty { text-align: center; padding: 20px; font-family: var(--mono); font-size: 0.78rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <h1>hybrid-browser-agent <span>// dom + vision</span></h1>
+    </div>
+    <div class="header-meta">
+      <span id="health-pill" class="pill ok">STATUS: LOADING</span>
+      <span id="policy-pill" class="pill red">POLICY: --</span>
+      <span id="vision-pill" class="pill">VISION: --</span>
+      <a class="pill" href="/demo-site" target="_blank">OPEN /demo-site ↗</a>
+      <button id="refresh-btn" type="button">REFRESH</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card red">
+        <div class="kpi-label">Total Runs</div>
+        <div id="kpi-runs" class="kpi-value">0</div>
+      </div>
+      <div class="kpi-card hitl">
+        <div class="kpi-label">Pending HITL Approvals</div>
+        <div id="kpi-hitl" class="kpi-value">0</div>
+      </div>
+      <div class="kpi-card dom">
+        <div class="kpi-label">DOM ARIA Steps</div>
+        <div id="kpi-dom" class="kpi-value">0</div>
+      </div>
+      <div class="kpi-card vision">
+        <div class="kpi-label">Vision Fallback Steps</div>
+        <div id="kpi-vision" class="kpi-value">0</div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">One-Click Demo Launcher</div>
+            <span class="pill">OFFLINE READY</span>
+          </div>
+          <div class="panel-body">
+            <div class="preset-grid">
+              <button type="button" data-demo="search">DOM Search Demo</button>
+              <button type="button" data-demo="vision">Vision Fallback Demo</button>
+              <button type="button" data-demo="hitl">HITL Delete Gate</button>
+              <button type="button" data-demo="deny">Block Disallowed URL</button>
+            </div>
+            <div class="form-group">
+              <label for="goal-input">Agent Goal</label>
+              <input id="goal-input" value="Search prod-api in deployment inventory" />
+            </div>
+            <div class="form-group">
+              <label for="url-input">Target URL</label>
+              <input id="url-input" value="/demo-site" />
+            </div>
+            <div class="form-group">
+              <label for="backend-select">Execution Backend</label>
+              <select id="backend-select">
+                <option value="playwright">Playwright Chromium (Real ARIA + Screenshot)</option>
+                <option value="simulated">Simulated Adapter (Instant Offline)</option>
+              </select>
+            </div>
+            <button id="launch-btn" class="primary" type="button">Launch Hybrid Agent Run</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Pending HITL Safety Gates</div>
+            <span id="hitl-badge" class="badge badge-paused_hitl">0 PAUSED</span>
+          </div>
+          <div class="panel-body" id="hitl-container">
+            <div class="empty">No runs awaiting human approval.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Recent Runs</div>
+            <span class="pill">CLICK RUN TO INSPECT TRACE</span>
+          </div>
+          <div class="panel-body" id="runs-container">
+            <div class="empty">No runs yet. Launch a one-click demo on the left.</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">Live Action Trace <span id="trace-run-id" style="color:var(--text-muted)"></span></div>
+            <div id="trace-breakdown" class="header-meta"></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Perception</th>
+                  <th>Safety</th>
+                  <th>Status</th>
+                  <th>Latency</th>
+                </tr>
+              </thead>
+              <tbody id="trace-tbody">
+                <tr><td colspan="7" class="empty">Select a run to view step-by-step traces.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = { runs: [], selectedRunId: null };
+
+    const DEMOS = {
+      search: { goal: "Search prod-api in deployment inventory", url: "/demo-site" },
+      vision: { goal: "Click Canvas Export Icon using vision fallback", url: "/demo-site" },
+      hitl: { goal: "Click Delete Account button on sandbox", url: "/demo-site" },
+      deny: { goal: "Navigate to disallowed external domain", url: "https://evil-exfil.invalid/steal" },
+    };
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function api(url, opts) {
+      const r = await fetch(url, opts);
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || `HTTP ${r.status}`);
+      return data;
+    }
+
+    async function refresh() {
+      const [health, runsData] = await Promise.all([api("/api/health"), api("/api/runs")]);
+      document.getElementById("health-pill").textContent = `STATUS: ${health.status.toUpperCase()} v${health.version}`;
+      document.getElementById("policy-pill").textContent = `POLICY: ${health.policy_mode.toUpperCase()}`;
+      document.getElementById("vision-pill").textContent = `VISION: ${health.vision_provider}`;
+
+      const s = runsData.summary;
+      document.getElementById("kpi-runs").textContent = s.total_runs;
+      document.getElementById("kpi-hitl").textContent = s.paused_hitl;
+      document.getElementById("kpi-dom").textContent = s.dom_steps;
+      document.getElementById("kpi-vision").textContent = s.vision_steps;
+      document.getElementById("hitl-badge").textContent = `${s.paused_hitl} PAUSED`;
+
+      state.runs = runsData.runs || [];
+      if (!state.selectedRunId && state.runs.length) {
+        state.selectedRunId = state.runs[0].run.run_id;
+      }
+
+      renderHitl();
+      renderRuns();
+      renderTrace();
+    }
+
+    function renderHitl() {
+      const paused = state.runs.filter((item) => item.run.status === "paused_hitl");
+      const box = document.getElementById("hitl-container");
+      if (!paused.length) {
+        box.innerHTML = `<div class="empty">No runs awaiting human approval.</div>`;
+        return;
+      }
+      box.innerHTML = paused
+        .map((item) => {
+          const r = item.run;
+          const act = r.pending_action || {};
+          return `
+            <div class="hitl-card">
+              <div class="row-between">
+                <strong>${esc(r.run_id)}</strong>
+                <span class="badge badge-paused_hitl">${esc(act.risk_level || "HIGH")} RISK</span>
+              </div>
+              <div class="meta">Action: ${esc(act.action_type)} -> "${esc(act.target_description)}"</div>
+              <div class="meta">Reason: ${esc(r.pending_reason)}</div>
+              <div style="display:flex;gap:8px;margin-top:10px;">
+                <button class="approve" onclick="decide('${esc(r.run_id)}', 'approve')">APPROVE &amp; RESUME</button>
+                <button class="reject" onclick="decide('${esc(r.run_id)}', 'reject')">REJECT &amp; ABORT</button>
+              </div>
+            </div>`;
+        })
+        .join("");
+    }
+
+    function renderRuns() {
+      const box = document.getElementById("runs-container");
+      if (!state.runs.length) {
+        box.innerHTML = `<div class="empty">No runs yet. Launch a one-click demo on the left.</div>`;
+        return;
+      }
+      box.innerHTML = state.runs
+        .map((item) => {
+          const r = item.run;
+          const b = item.breakdown;
+          const active = r.run_id === state.selectedRunId ? "active" : "";
+          return `
+            <div class="run-card ${active}" onclick="selectRun('${esc(r.run_id)}')">
+              <div class="row-between">
+                <strong>${esc(r.goal)}</strong>
+                <span class="badge badge-${esc(r.status)}">${esc(r.status)}</span>
+              </div>
+              <div class="meta">
+                ${esc(r.run_id)} · ${esc(r.target_url)} ·
+                <span class="badge badge-DOM">DOM ${b.dom_steps}</span>
+                <span class="badge badge-VISION">VISION ${b.vision_steps}</span>
+              </div>
+            </div>`;
+        })
+        .join("");
+    }
+
+    function renderTrace() {
+      const detail = state.runs.find((item) => item.run.run_id === state.selectedRunId);
+      const tbody = document.getElementById("trace-tbody");
+      const title = document.getElementById("trace-run-id");
+      const bd = document.getElementById("trace-breakdown");
+      if (!detail) {
+        title.textContent = "";
+        bd.innerHTML = "";
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">Select a run to view step-by-step traces.</td></tr>`;
+        return;
+      }
+      title.textContent = `(${detail.run.run_id})`;
+      bd.innerHTML = `
+        <span class="badge badge-DOM">DOM: ${detail.breakdown.dom_steps}</span>
+        <span class="badge badge-VISION">VISION: ${detail.breakdown.vision_steps}</span>
+        <span class="pill">AVG: ${detail.breakdown.avg_latency_ms} ms</span>`;
+
+      tbody.innerHTML = detail.steps
+        .map(
+          (s) => `
+          <tr>
+            <td>${s.step_index}</td>
+            <td>${esc(s.action_type)}</td>
+            <td title="${esc(JSON.stringify(s.details))}">${esc(s.target)}</td>
+            <td><span class="badge badge-${esc(s.perception_mode)}">${esc(s.perception_mode)}</span></td>
+            <td><span class="badge badge-${esc(s.safety_decision)}">${esc(s.safety_decision)}</span></td>
+            <td><span class="badge badge-${esc(s.status)}">${esc(s.status)}</span></td>
+            <td>${Number(s.latency_ms).toFixed(2)} ms</td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    window.selectRun = (id) => {
+      state.selectedRunId = id;
+      renderRuns();
+      renderTrace();
+    };
+
+    window.decide = async (runId, action) => {
+      try {
+        const res = await api(`/api/runs/${encodeURIComponent(runId)}/${action}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ operator: "dashboard-operator" }),
+        });
+        state.selectedRunId = res.run.run_id;
+        await refresh();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+
+    async function launchRun(goal, targetUrl) {
+      const btn = document.getElementById("launch-btn");
+      btn.disabled = true;
+      btn.textContent = "RUNNING AGENT...";
+      try {
+        const backend = document.getElementById("backend-select").value;
+        const res = await api("/api/runs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ goal, target_url: targetUrl, backend }),
+        });
+        state.selectedRunId = res.run.run_id;
+        await refresh();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Launch Hybrid Agent Run";
+      }
+    }
+
+    document.getElementById("launch-btn").addEventListener("click", () => {
+      launchRun(
+        document.getElementById("goal-input").value,
+        document.getElementById("url-input").value
+      );
+    });
+
+    document.querySelectorAll("[data-demo]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const d = DEMOS[btn.dataset.demo];
+        document.getElementById("goal-input").value = d.goal;
+        document.getElementById("url-input").value = d.url;
+        launchRun(d.goal, d.url);
+      });
+    });
+
+    document.getElementById("refresh-btn").addEventListener("click", refresh);
+    refresh();
+  </script>
+</body>
+</html>
